@@ -1,0 +1,46 @@
+{
+  "modelPath": "./tfjs_model/model.json",
+  "inputShape": [
+    null,
+    64,
+    64,
+    3
+  ],
+  "outputShape": [
+    null,
+    27
+  ],
+  "lastConvLayer": "conv2d_5",
+  "labels": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E",
+    "F",
+    "G",
+    "H",
+    "I",
+    "J",
+    "K",
+    "L",
+    "M",
+    "N",
+    "O",
+    "P",
+    "Q",
+    "R",
+    "S",
+    "T",
+    "U",
+    "V",
+    "W",
+    "X",
+    "Y",
+    "Z",
+    "nothing"
+  ],
+  "numClasses": 27,
+  "frameSize": 64,
+  "notes": "Input: 64x64x3 RGB normalized to [0,1]. Output: softmax. Grad-CAM target: lastConvLayer."
+}

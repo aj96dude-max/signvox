@@ -1,0 +1,787 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description" content="SIGNVOX — Real-time XAI Sign Language to Voice Assistant. On-device AI with Grad-CAM explainability, fully private, no data leaves your device." />
+  <meta name="theme-color" content="#080d13" />
+  <title>SIGNVOX — XAI Sign Language to Voice</title>
+
+  <!-- Canonical -->
+  <base href="./" />
+
+  <!-- Preconnect for fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+
+  <!-- CSS -->
+  <link rel="stylesheet" href="styles.css?v=3" />
+
+  <!-- Favicon (inline SVG) -->
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='128' viewBox='0 0 128 128'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop stop-color='%235aa6ff'/%3E%3Cstop offset='1' stop-color='%237cf7d4'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='128' height='128' rx='26' fill='%23111827'/%3E%3Ccircle cx='64' cy='64' r='48' fill='url(%23g)' opacity='.2'/%3E%3Ctext x='50%25' y='57%25' text-anchor='middle' fill='white' font-family='Space+Grotesk,Segoe+UI,sans-serif' font-size='42' font-weight='700' dominant-baseline='middle'%3ES%7CV%3C/text%3E%3C/svg%3E" />
+</head>
+
+<body>
+
+  <!-- ═══════════════════════════════════════════
+       SPLASH SCREEN
+  ═══════════════════════════════════════════ -->
+  <div id="splash" class="splash" role="status" aria-label="Loading SIGNVOX">
+    <div class="splash-box">
+      <div class="splash-logo">
+        <svg viewBox="0 0 128 128" aria-hidden="true">
+          <defs>
+            <linearGradient id="splashGrad" x1="0" y1="0" x2="1" y2="1">
+              <stop stop-color="#5aa6ff"/>
+              <stop offset="1" stop-color="#7cf7d4"/>
+            </linearGradient>
+          </defs>
+          <rect width="128" height="128" rx="26" fill="#111827"/>
+          <circle cx="64" cy="64" r="48" fill="url(#splashGrad)" opacity=".2"/>
+          <text x="50%" y="57%" text-anchor="middle" fill="#fff"
+            font-family="Space Grotesk,Segoe UI,sans-serif"
+            font-size="42" font-weight="700" dominant-baseline="middle">S|V</text>
+        </svg>
+      </div>
+      <div class="splash-title">SIGNVOX</div>
+      <div class="splash-sub">XAI Sign Language → Voice</div>
+      <div class="splash-spinner" aria-hidden="true"></div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════
+       APP BAR
+  ═══════════════════════════════════════════ -->
+  <header class="appbar" role="banner">
+    <a class="appbar-brand" href="#" aria-label="SIGNVOX Home">
+      <div class="appbar-brandmark" aria-hidden="true">
+        <svg viewBox="0 0 128 128">
+          <defs>
+            <linearGradient id="barGrad" x1="0" y1="0" x2="1" y2="1">
+              <stop stop-color="#5aa6ff"/>
+              <stop offset="1" stop-color="#7cf7d4"/>
+            </linearGradient>
+          </defs>
+          <rect width="128" height="128" rx="26" fill="#111827"/>
+          <circle cx="64" cy="64" r="48" fill="url(#barGrad)" opacity=".2"/>
+          <text x="50%" y="57%" text-anchor="middle" fill="#fff"
+            font-family="Space Grotesk,Segoe UI,sans-serif"
+            font-size="42" font-weight="700" dominant-baseline="middle">S|V</text>
+        </svg>
+      </div>
+      <span class="appbar-name">SIGNVOX</span>
+    </a>
+
+    <!-- Desktop nav tabs -->
+    <nav class="appbar-nav" id="desktopNav" aria-label="Primary navigation">
+      <button class="appbar-nav-tab btn" data-screen="capture"     id="dNavCapture"     disabled>📷 Capture</button>
+      <button class="appbar-nav-tab btn" data-screen="sentence"    id="dNavSentence"    disabled>🔤 Sentence</button>
+      <button class="appbar-nav-tab btn" data-screen="history"     id="dNavHistory"     disabled>📜 History</button>
+      <button class="appbar-nav-tab btn" data-screen="technology"  id="dNavTechnology"  disabled>⚙ Technology</button>
+      <button class="appbar-nav-tab btn" data-screen="features"    id="dNavFeatures"    disabled>⚡ Features</button>
+      <button class="appbar-nav-tab btn" data-screen="about"       id="dNavAbout"       disabled>ℹ About</button>
+    </nav>
+
+    <div class="appbar-actions">
+      <button class="icon-btn btn" id="helpBtn"     title="Help &amp; Guide"  aria-label="Help" disabled>❓</button>
+      <button class="icon-btn btn" id="settingsBtn" title="Settings"          aria-label="Settings" disabled>⚙</button>
+      <button class="sign-out-btn btn" id="signOutBtn" disabled>Sign out</button>
+    </div>
+  </header>
+
+  <!-- ═══════════════════════════════════════════
+       MAIN SHELL
+  ═══════════════════════════════════════════ -->
+  <main class="shell">
+    <div class="app-content">
+
+      <!-- ──────────────────────────────────────
+           AUTH SECTION
+      ────────────────────────────────────── -->
+      <section id="authSection" aria-label="Authentication">
+        <div class="auth-wrap card card-glass">
+
+          <!-- Brand -->
+          <div class="auth-brand">
+            <div class="auth-brandmark" aria-hidden="true">
+              <svg viewBox="0 0 128 128">
+                <defs>
+                  <linearGradient id="authGrad" x1="0" y1="0" x2="1" y2="1">
+                    <stop stop-color="#5aa6ff"/>
+                    <stop offset="1" stop-color="#7cf7d4"/>
+                  </linearGradient>
+                </defs>
+                <rect width="128" height="128" rx="26" fill="#111827"/>
+                <circle cx="64" cy="64" r="48" fill="url(#authGrad)" opacity=".2"/>
+                <text x="50%" y="57%" text-anchor="middle" fill="#fff"
+                  font-family="Space Grotesk,Segoe UI,sans-serif"
+                  font-size="42" font-weight="700" dominant-baseline="middle">S|V</text>
+              </svg>
+            </div>
+            <div class="auth-app-name">SIGNVOX</div>
+            <div class="auth-tagline">XAI Sign Language → Voice</div>
+          </div>
+
+          <!-- Login -->
+          <form id="loginForm" class="auth-panel active" autocomplete="on" novalidate aria-label="Log in">
+            <h2>Welcome back</h2>
+
+            <div class="form-field">
+              <label for="loginEmail">Email address</label>
+              <input class="form-input" type="email" id="loginEmail"
+                required inputmode="email" autocomplete="email" placeholder="you@example.com" />
+            </div>
+
+            <div class="form-field">
+              <label for="loginPass">Password</label>
+              <div class="pw-wrap">
+                <input class="form-input" type="password" id="loginPass"
+                  required minlength="8" autocomplete="current-password" placeholder="••••••••" />
+                <button type="button" class="pw-toggle" data-target="loginPass" aria-label="Toggle password visibility">👁</button>
+              </div>
+            </div>
+
+            <button type="submit" class="btn-primary" id="loginBtn">Log in</button>
+
+            <div class="auth-row">
+              <button type="button" class="btn-link" id="toSignup">Create account</button>
+              <button type="button" class="btn-link" id="toForgot">Forgot password?</button>
+            </div>
+
+            <p id="loginMsg" class="form-msg" role="alert" aria-live="polite"></p>
+          </form>
+
+          <!-- Sign Up -->
+          <form id="signupForm" class="auth-panel" autocomplete="on" novalidate aria-label="Sign up">
+            <h2>Create account</h2>
+
+            <div class="form-field">
+              <label for="signupName">Full name</label>
+              <input class="form-input" type="text" id="signupName"
+                required autocomplete="name" placeholder="Your name" />
+            </div>
+
+            <div class="form-field">
+              <label for="signupEmail">Email address</label>
+              <input class="form-input" type="email" id="signupEmail"
+                required inputmode="email" autocomplete="email" placeholder="you@example.com" />
+            </div>
+
+            <div class="form-field">
+              <label for="signupPass">Password</label>
+              <div class="pw-wrap">
+                <input class="form-input" type="password" id="signupPass"
+                  required minlength="8" autocomplete="new-password"
+                  pattern="(?=.*[A-Z])(?=.*[a-z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}"
+                  title="Min 8 chars with upper, lower, digit, and symbol"
+                  placeholder="Min 8 chars" />
+                <button type="button" class="pw-toggle" data-target="signupPass" aria-label="Toggle password visibility">👁</button>
+              </div>
+              <div class="pw-meter" id="pwMeter" aria-hidden="true"><div></div><div></div><div></div><div></div></div>
+              <span class="form-hint">Must contain A–Z, a–z, 0–9, and a symbol.</span>
+            </div>
+
+            <div class="form-field">
+              <label for="signupPass2">Confirm password</label>
+              <div class="pw-wrap">
+                <input class="form-input" type="password" id="signupPass2"
+                  required minlength="8" autocomplete="new-password" placeholder="Repeat password" />
+                <button type="button" class="pw-toggle" data-target="signupPass2" aria-label="Toggle password visibility">👁</button>
+              </div>
+            </div>
+
+            <button type="submit" class="btn-primary" id="signupBtn">Create account</button>
+
+            <div class="auth-row">
+              <button type="button" class="btn-link" id="toLogin">Already have an account</button>
+            </div>
+
+            <p id="signupMsg" class="form-msg" role="alert" aria-live="polite"></p>
+          </form>
+
+          <!-- Forgot Password -->
+          <form id="forgotForm" class="auth-panel" autocomplete="on" novalidate aria-label="Reset password">
+            <h2>Reset password</h2>
+
+            <div class="form-field">
+              <label for="forgotEmail">Email address</label>
+              <input class="form-input" type="email" id="forgotEmail"
+                required inputmode="email" autocomplete="email" placeholder="you@example.com" />
+            </div>
+
+            <button type="submit" class="btn-primary" id="forgotBtn">Send reset link</button>
+
+            <div class="auth-row">
+              <button type="button" class="btn-link backToLogin">Back to login</button>
+              <button type="button" class="btn-link backToSignup">Go to sign up</button>
+            </div>
+
+            <p id="forgotMsg" class="form-msg" role="alert" aria-live="polite"></p>
+          </form>
+
+        </div>
+      </section>
+
+      <!-- ──────────────────────────────────────
+           APP SECTION (post-login)
+      ────────────────────────────────────── -->
+      <section id="appSection" class="hidden" aria-label="SIGNVOX application">
+
+        <!-- ════════════════════════════════
+             SCREEN: CAPTURE (Home)
+        ════════════════════════════════ -->
+        <div id="screen-capture" class="screen" role="main" aria-label="Capture screen">
+          <div class="capture-grid">
+
+            <!-- Left: Camera + XAI -->
+            <div class="card video-panel" aria-label="Camera and XAI overlay">
+
+              <!-- Video wrap with overlays -->
+              <div class="video-wrap" id="videoWrap">
+                <video id="video" playsinline muted aria-label="Live camera feed"></video>
+                <canvas id="overlay" aria-hidden="true"></canvas>
+
+                <!-- Scanning frame -->
+                <div class="scan-ring" id="scanRing" aria-hidden="true"></div>
+
+                <!-- Env hint badges -->
+                <div class="env-hints" id="envHints" aria-live="polite" aria-label="Environment hints">
+                  <div class="env-badge" id="envLight" aria-label="Lighting status">
+                    <div class="env-badge-dot" aria-hidden="true"></div>
+                    <span>Lighting</span>
+                  </div>
+                  <div class="env-badge" id="envHand" aria-label="Hand detection status">
+                    <div class="env-badge-dot" aria-hidden="true"></div>
+                    <span>Position hand</span>
+                  </div>
+                </div>
+
+                <!-- XAI toggle chip -->
+                <div class="xai-chip" id="xaiToggle"
+                  role="switch" aria-checked="true" tabindex="0"
+                  title="Toggle XAI heatmap overlay">
+                  <div class="xai-chip-dot" aria-hidden="true"></div>
+                  <span id="xaiLabel">XAI On</span>
+                </div>
+
+                <!-- Idle / permission states -->
+                <div class="video-state" id="stateIdle">
+                  <div class="video-state-icon">📷</div>
+                  <div class="video-state-text">Start the camera to begin recognising signs</div>
+                  <button class="btn btn-solid btn-start" id="startBtnInline" aria-label="Start camera">
+                    Start Camera
+                  </button>
+                </div>
+
+                <div class="video-state hidden" id="stateDenied">
+                  <div class="video-state-icon">🚫</div>
+                  <div class="video-state-text">Camera access denied.<br>Please allow camera permission in browser settings and refresh.</div>
+                </div>
+
+                <div class="video-state hidden" id="stateError">
+                  <div class="video-state-icon">⚠️</div>
+                  <p class="video-state-text" id="stateErrorMsg">Camera error. Check hardware and try again.</p>
+                </div>
+              </div>
+
+              <!-- AI Recognition Mode Switcher -->
+              <div class="mode-switcher" id="aiModeSwitcher" role="tablist" aria-label="AI Recognition Mode" style="margin: 0 16px 12px; display: flex; gap: 8px; background: rgba(0,0,0,0.3); padding: 4px; border-radius: 12px; border: 1px solid var(--border);">
+                <button class="mode-tab active" id="tabAlphabet" role="tab" aria-selected="true" style="flex: 1; padding: 8px 12px; border-radius: 8px; border: none; background: var(--accent); color: #fff; font-weight: 600; cursor: pointer; transition: all 0.2s;">
+                  🔤 Alphabet A–Z (CNN)
+                </button>
+                <button class="mode-tab" id="tabWords" role="tab" aria-selected="false" style="flex: 1; padding: 8px 12px; border-radius: 8px; border: none; background: transparent; color: var(--text-dim); font-weight: 600; cursor: pointer; transition: all 0.2s;">
+                  ✋ 50-Word Vocabulary (MediaPipe)
+                </button>
+              </div>
+
+              <!-- Camera controls bar -->
+              <div class="camera-controls">
+                <button class="btn btn-solid btn-start" id="startBtn" aria-label="Start camera">
+                  ▶ Start
+                </button>
+                <button class="btn btn-ghost" id="stopBtn" disabled aria-label="Stop camera">
+                  ■ Stop
+                </button>
+
+                <label class="filepicker ctrl-wide" for="modelFile" title="Load TF.js model JSON">
+                  <span>🧠 Load Model (.json)</span>
+                  <input id="modelFile" type="file" accept=".json" aria-label="Load TF.js model file" />
+                </label>
+
+                <input class="text-input" id="labelsInput" type="text"
+                  placeholder="Labels: A,B,Hello,Thanks…"
+                  aria-label="Comma-separated class labels" />
+                <input class="text-input" id="convName" type="text"
+                  placeholder="Conv layer name (Grad-CAM, optional)"
+                  aria-label="Last convolutional layer name for Grad-CAM" />
+              </div>
+
+              <!-- Model status indicator -->
+              <div class="model-status" id="modelStatus" style="margin:0 16px 16px">
+                <div class="model-status-dot" id="modelDot"></div>
+                <span class="model-status-text" id="modelStatusText">No model loaded — demo mode active</span>
+              </div>
+
+            </div>
+
+            <!-- Right: Prediction panel -->
+            <div class="card pred-panel" aria-label="Prediction results" aria-live="polite">
+
+              <div class="card-title">
+                <div class="card-icon">🔮</div>
+                Prediction
+              </div>
+
+              <!-- Hero metrics -->
+              <div class="pred-hero">
+                <div class="pred-metric">
+                  <div class="pred-label">Top Sign</div>
+                  <div class="pred-value" id="topClass">—</div>
+                  <div class="conf-badge high" id="confBadge" aria-label="Confidence level">–</div>
+                </div>
+                <div class="pred-metric">
+                  <div class="pred-label">Confidence</div>
+                  <div class="pred-value" id="topConf">—</div>
+                </div>
+              </div>
+
+              <!-- Probability bars -->
+              <div class="barlist" id="bars" aria-label="Class probability bars"></div>
+
+              <!-- Quick-append sentence controls -->
+              <div style="margin-top:16px; display:flex; flex-direction:column; gap:10px;">
+                <div class="card-title" style="font-size:.85rem; margin-bottom:0;">
+                  <div class="card-icon" style="background:var(--accent2-dim);">🔤</div>
+                  Quick Build
+                </div>
+                <div style="display:grid; grid-template-columns: repeat(3,1fr); gap:8px;">
+                  <button class="btn btn-ghost btn-sm" id="appendBtn" title="Append current token to sentence">
+                    ＋ Add
+                  </button>
+                  <button class="btn btn-ghost btn-sm" id="spaceBtn" title="Add space token">
+                    ␣ Space
+                  </button>
+                  <button class="btn btn-ghost btn-sm" id="deleteBtn" title="Delete last token">
+                    ← Del
+                  </button>
+                </div>
+                <button class="btn btn-ghost btn-sm" id="clearBtnCapture" title="Clear all tokens" style="border-color:var(--danger-dim);color:var(--danger);">
+                  🗑 Clear
+                </button>
+              </div>
+
+              <!-- Log panel -->
+              <details class="log-panel">
+                <summary class="log-summary">Debug Log</summary>
+                <pre class="log-pre" id="log" aria-label="Debug log output"></pre>
+              </details>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- ════════════════════════════════
+             SCREEN: SENTENCE
+        ════════════════════════════════ -->
+        <div id="screen-sentence" class="screen" role="main" aria-label="Sentence builder screen">
+          <div class="card" style="max-width:760px; margin:0 auto;">
+            <div class="card-title">
+              <div class="card-icon">🔤</div>
+              Sentence Builder
+            </div>
+
+            <!-- Token pill strip -->
+            <div style="margin-bottom:12px;">
+              <div class="text-muted text-xs fw-600" style="text-transform:uppercase; letter-spacing:.08em; margin-bottom:8px;">Tokens</div>
+              <div class="token-strip" id="tokenStrip" aria-label="Sentence tokens" aria-live="polite"></div>
+            </div>
+
+            <!-- Assembled sentence display -->
+            <div class="sentence-display" id="sentenceDisplay" aria-label="Assembled sentence" aria-live="polite"></div>
+
+            <!-- Action bar -->
+            <div class="sentence-actions" style="margin-top:14px;">
+              <button class="btn btn-ghost btn-sm" id="sentAppendBtn" title="Append current top sign">＋ Add Sign</button>
+              <button class="btn btn-ghost btn-sm" id="sentSpaceBtn"  title="Add space">␣ Space</button>
+              <button class="btn btn-ghost btn-sm" id="sentDeleteBtn" title="Delete last token">← Delete</button>
+              <button class="btn btn-ghost btn-sm" id="sentClearBtn"  title="Clear all" style="color:var(--danger); border-color:var(--danger-dim);">🗑 Clear</button>
+              <button class="btn btn-ghost btn-sm" id="sentSaveBtn"   title="Save phrase to history">💾 Save</button>
+              <button class="btn btn-ghost btn-sm" id="sentEditBtn"   title="Edit sentence manually">✏ Edit</button>
+            </div>
+
+            <!-- Editable textarea (shown when edit mode active) -->
+            <textarea id="sentenceEdit"
+              class="text-input hidden"
+              rows="3"
+              style="margin-top:10px; resize:vertical;"
+              placeholder="Edit sentence here…"
+              aria-label="Edit sentence text"></textarea>
+
+            <!-- TTS controls -->
+            <div class="tts-actions">
+              <button class="btn btn-solid" id="speakBtn" title="Speak sentence" aria-label="Speak sentence">
+                🔊 Speak
+              </button>
+              <button class="btn btn-ghost" id="replayBtn" title="Replay last spoken" aria-label="Replay last spoken phrase">
+                🔁 Replay
+              </button>
+            </div>
+
+            <!-- Auto-speak toggle -->
+            <label class="auto-speak-toggle" id="autoSpeakLabel" style="margin-top:12px;">
+              <input type="checkbox" id="autoSpeak" aria-label="Auto-speak on stable confidence" />
+              <div class="toggle-track" aria-hidden="true"></div>
+              <span class="toggle-label">Auto-speak on stable high-confidence detection</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- ════════════════════════════════
+             SCREEN: SETTINGS
+        ════════════════════════════════ -->
+        <div id="screen-settings" class="screen" role="main" aria-label="Settings screen">
+          <div style="max-width:760px; margin:0 auto;">
+            <div class="section-header">
+              <h2>⚙ Settings</h2>
+              <p>Customise voice, detection thresholds, and privacy controls.</p>
+            </div>
+
+            <div class="settings-grid">
+              <!-- TTS Group -->
+              <div class="card setting-group">
+                <div class="setting-group-title">🔊 Voice & Speech</div>
+
+                <div class="setting-row">
+                  <label class="setting-label" for="voiceSelect">
+                    Voice
+                  </label>
+                  <select class="voice-select" id="voiceSelect" aria-label="TTS voice selection"></select>
+                </div>
+
+                <div class="setting-row">
+                  <div class="setting-label">
+                    <span>Playback Rate</span>
+                    <span class="setting-value-badge" id="rateVal">1.0×</span>
+                  </div>
+                  <input type="range" id="ttsRate" min="0.5" max="2" step="0.1" value="1"
+                    aria-label="TTS playback rate" aria-valuemin="0.5" aria-valuemax="2" />
+                </div>
+
+                <div class="setting-row">
+                  <div class="setting-label">
+                    <span>Volume</span>
+                    <span class="setting-value-badge" id="volVal">100%</span>
+                  </div>
+                  <input type="range" id="ttsVolume" min="0" max="1" step="0.05" value="1"
+                    aria-label="TTS volume" aria-valuemin="0" aria-valuemax="1" />
+                </div>
+              </div>
+
+              <!-- Recognition Group -->
+              <div class="card setting-group">
+                <div class="setting-group-title">🧠 Recognition</div>
+
+                <div class="setting-row">
+                  <div class="setting-label">
+                    <span>Confidence Threshold</span>
+                    <span class="setting-value-badge" id="threshVal">70%</span>
+                  </div>
+                  <input type="range" id="confThreshold" min="10" max="99" step="1" value="70"
+                    aria-label="Confidence threshold" aria-valuemin="10" aria-valuemax="99" />
+                  <span class="form-hint">Predictions below this are flagged "Low Confidence".</span>
+                </div>
+
+                <div class="setting-row">
+                  <div class="setting-label">
+                    <span>Stable Window (frames)</span>
+                    <span class="setting-value-badge" id="stableVal">8</span>
+                  </div>
+                  <input type="range" id="stableWindow" min="3" max="20" step="1" value="8"
+                    aria-label="Stable window frame count" aria-valuemin="3" aria-valuemax="20" />
+                  <span class="form-hint">Consecutive frames needed before auto-appending a token.</span>
+                </div>
+
+                <div class="setting-row">
+                  <div class="setting-label" style="justify-content:flex-start; gap:12px;">
+                    <span>XAI Overlay</span>
+                    <label class="auto-speak-toggle" style="padding:4px 8px; border:none; gap:8px;">
+                      <input type="checkbox" id="xaiEnabled" checked aria-label="Enable XAI overlay" />
+                      <div class="toggle-track" aria-hidden="true"></div>
+                    </label>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Danger zone -->
+            <div class="danger-zone" style="margin-top:20px;">
+              <div class="danger-zone-title">⚠ Danger Zone</div>
+              <div class="danger-zone-desc">
+                Permanently erase all locally stored history, preferences, and session data.
+                This action cannot be undone. No data is ever transmitted to any server.
+              </div>
+              <button class="btn btn-danger" id="purgeBtn" aria-label="Purge all local data">
+                🗑 Purge All Local Data
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- ════════════════════════════════
+             SCREEN: HELP
+        ════════════════════════════════ -->
+        <div id="screen-help" class="screen" role="main" aria-label="Help and guide screen">
+          <div class="info-section">
+            <div class="help-hero">
+              <h2>Getting Started with <span class="text-accent2">SIGNVOX</span></h2>
+              <p>Follow these steps to begin translating sign language gestures into spoken words in real time.</p>
+            </div>
+
+            <div class="help-steps" role="list">
+              <div class="help-step" role="listitem">
+                <div style="display:flex; align-items:center; gap:12px;">
+                  <div class="help-step-num">1</div>
+                  <div class="help-step-icon">🧠</div>
+                </div>
+                <h4>Load Your Model</h4>
+                <p>On the Capture screen, click "Load Model" and select your TF.js <code>.json</code> model file. The model runs 100% on-device — nothing is uploaded.</p>
+              </div>
+
+              <div class="help-step" role="listitem">
+                <div style="display:flex; align-items:center; gap:12px;">
+                  <div class="help-step-num">2</div>
+                  <div class="help-step-icon">🏷</div>
+                </div>
+                <h4>Set Your Labels</h4>
+                <p>Enter your class labels as a comma-separated list (e.g., <code>A,B,C,Hello,Thanks</code>) in the Labels field. These map model outputs to readable text.</p>
+              </div>
+
+              <div class="help-step" role="listitem">
+                <div style="display:flex; align-items:center; gap:12px;">
+                  <div class="help-step-num">3</div>
+                  <div class="help-step-icon">📷</div>
+                </div>
+                <h4>Start the Camera</h4>
+                <p>Click "Start Camera" and allow browser permission. Position your hand within the scan frame. Ensure good, even lighting for best accuracy.</p>
+              </div>
+
+              <div class="help-step" role="listitem">
+                <div style="display:flex; align-items:center; gap:12px;">
+                  <div class="help-step-num">4</div>
+                  <div class="help-step-icon">🧠</div>
+                </div>
+                <h4>Read the XAI Overlay</h4>
+                <p>The coloured heatmap shows which areas of your hand the model focused on. Brighter = higher influence on the prediction. Toggle with the XAI chip.</p>
+              </div>
+
+              <div class="help-step" role="listitem">
+                <div style="display:flex; align-items:center; gap:12px;">
+                  <div class="help-step-num">5</div>
+                  <div class="help-step-icon">🔤</div>
+                </div>
+                <h4>Build Your Sentence</h4>
+                <p>Use "+ Add" to append the top detected sign, "Space" for gaps, and "Delete" to remove the last token. Then navigate to the Sentence screen to manage and speak.</p>
+              </div>
+
+              <div class="help-step" role="listitem">
+                <div style="display:flex; align-items:center; gap:12px;">
+                  <div class="help-step-num">6</div>
+                  <div class="help-step-icon">🔊</div>
+                </div>
+                <h4>Speak It Out</h4>
+                <p>Press "Speak" to have your sentence read aloud using your device's built-in Text-to-Speech. Adjust voice, rate, and volume in Settings.</p>
+              </div>
+            </div>
+
+            <div class="callout-banner">
+              <h3>🔒 100% Private by Design</h3>
+              <p>SIGNVOX runs entirely in your browser. Your camera feed, gestures, and sentences never leave your device.</p>
+              <button class="btn btn-solid" data-screen="capture">Open Capture Screen</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- ════════════════════════════════
+             SCREEN: HISTORY
+        ════════════════════════════════ -->
+        <div id="screen-history" class="screen" role="main" aria-label="Phrase history screen">
+          <div style="max-width:760px; margin:0 auto;">
+            <div class="section-header">
+              <h2>📜 Phrase History</h2>
+              <p>All phrases saved locally on this device. No data is sent to any server.</p>
+            </div>
+
+            <div id="historyList" class="history-list" aria-label="Saved phrases" aria-live="polite">
+              <div class="history-empty" id="historyEmpty">
+                <div class="history-empty-icon">📭</div>
+                <p>No saved phrases yet.<br>Build a sentence and press "Save".</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ════════════════════════════════
+             SCREEN: TECHNOLOGY
+        ════════════════════════════════ -->
+        <div id="screen-technology" class="screen" aria-label="Technology overview screen">
+          <div class="info-section">
+            <div class="section-header">
+              <h2>Technology Stack</h2>
+              <p>SIGNVOX combines on-device machine learning, Explainable AI, and native web APIs into a fully local pipeline.</p>
+            </div>
+            <div class="info-grid">
+              <div class="info-pane">
+                <h3>Model Architecture</h3>
+                <p>Runs entirely in-browser with TensorFlow.js. Frames pass through a CNN feature extractor producing class logits with optional temporal smoothing.</p>
+                <ul class="tick-list">
+                  <li>On-device inference — zero network calls</li>
+                  <li>TF.js GraphModel + LayersModel support</li>
+                  <li>WebGL / WebGPU acceleration with WASM fallback</li>
+                </ul>
+              </div>
+              <div class="info-pane">
+                <h3>XAI: Grad-CAM</h3>
+                <p>Heatmaps highlight exactly which regions of your hand triggered each classification, making the model's reasoning transparent and auditable.</p>
+                <ul class="tick-list">
+                  <li>Last conv-layer gradient weighting</li>
+                  <li>Live canvas overlay with bilinear upsampling</li>
+                  <li>Turbo colormap for perceptual clarity</li>
+                </ul>
+              </div>
+              <div class="info-pane">
+                <h3>Runtime & Performance</h3>
+                <p>Adaptive frame capture, temporal smoothing filters, and RAF-based loops ensure smooth rendering even on mid-tier hardware.</p>
+                <ul class="tick-list">
+                  <li>requestAnimationFrame inference loop</li>
+                  <li>Temporal EMA smoothing to reduce flicker</li>
+                  <li>INT8 / float16 quantized model support</li>
+                </ul>
+              </div>
+              <div class="info-pane">
+                <h3>Privacy & Security</h3>
+                <p>Zero-network enforcement: video frames, predictions, and user history never leave the browser sandbox under any circumstance.</p>
+                <ul class="tick-list">
+                  <li>LocalStorage + IndexedDB only</li>
+                  <li>Camera permission — least-privilege model</li>
+                  <li>One-click Purge All Data in Settings</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ════════════════════════════════
+             SCREEN: FEATURES
+        ════════════════════════════════ -->
+        <div id="screen-features" class="screen" aria-label="Features screen">
+          <div class="info-section">
+            <div class="section-header">
+              <h2>Key Features</h2>
+              <p>Everything you need for real-time sign language recognition — no app install, no account required after setup.</p>
+            </div>
+            <div class="feature-grid">
+              <div class="feat-card"><div class="feat-icon">⚡</div><h4>Real-time Inference</h4><p>Continuous per-frame inference with smoothed, stable token output at mobile FPS.</p></div>
+              <div class="feat-card"><div class="feat-icon">🖐</div><h4>One-Hand Gestures</h4><p>Optimised for single-hand sign alphabets and common vocabulary signs.</p></div>
+              <div class="feat-card"><div class="feat-icon">🧠</div><h4>XAI Heatmaps</h4><p>Grad-CAM overlays explain which part of your hand drove each prediction.</p></div>
+              <div class="feat-card"><div class="feat-icon">🔤</div><h4>Custom Vocabulary</h4><p>Map model outputs to any words or phrases with a simple comma-separated label list.</p></div>
+              <div class="feat-card"><div class="feat-icon">🗣</div><h4>Text-to-Speech</h4><p>Native Web Speech API with voice, rate, volume controls and auto-speak mode.</p></div>
+              <div class="feat-card"><div class="feat-icon">📜</div><h4>Phrase History</h4><p>All spoken sentences saved locally in IndexedDB for later review or replay.</p></div>
+              <div class="feat-card"><div class="feat-icon">🌐</div><h4>Offline-Capable</h4><p>Works without internet after initial load — model files cached locally.</p></div>
+              <div class="feat-card"><div class="feat-icon">🔒</div><h4>Private by Design</h4><p>Zero server calls. Media and predictions never leave your device, ever.</p></div>
+              <div class="feat-card"><div class="feat-icon">🧩</div><h4>Modular &amp; Open</h4><p>Swap models, labels, and decoders without changing any source code.</p></div>
+            </div>
+            <div class="callout-banner">
+              <h3>Ready to try SIGNVOX?</h3>
+              <p>Load your TF.js model and allow camera access to begin.</p>
+              <button class="btn btn-solid" data-screen="capture">Open Capture Screen</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- ════════════════════════════════
+             SCREEN: ABOUT
+        ════════════════════════════════ -->
+        <div id="screen-about" class="screen" aria-label="About screen">
+          <div class="info-section">
+            <div class="section-header">
+              <h2>About SIGNVOX</h2>
+            </div>
+            <div class="info-grid">
+              <div class="info-pane">
+                <h3>Our Story</h3>
+                <p>SIGNVOX began as an Explainable AI research project for accessible assistive technology. We believe communication tools should be transparent, private, and available on any device.</p>
+              </div>
+              <div class="info-pane">
+                <h3>Our Mission</h3>
+                <ul class="tick-list">
+                  <li>Accessibility on any phone or laptop</li>
+                  <li>Transparent AI with human-readable explanations</li>
+                  <li>Open, modular stack for education and research</li>
+                  <li>Zero compromise on user privacy</li>
+                </ul>
+              </div>
+              <div class="info-pane">
+                <h3>Contact</h3>
+                <p>Email: <a href="mailto:info@example.com">info@example.com</a><br>
+                GitHub: <a href="#" rel="noopener">/signvox</a><br>
+                Location: Remote-first</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </section><!-- /appSection -->
+    </div><!-- /app-content -->
+  </main>
+
+  <!-- ═══════════════════════════════════════════
+       BOTTOM NAV (Mobile)
+  ═══════════════════════════════════════════ -->
+  <nav class="bottom-nav" id="bottomNav" aria-label="Mobile navigation">
+    <button class="bottom-nav-btn btn" data-screen="capture"  id="bNavCapture"  disabled>
+      <span class="nav-icon">📷</span><span>Capture</span>
+    </button>
+    <button class="bottom-nav-btn btn" data-screen="sentence" id="bNavSentence" disabled>
+      <span class="nav-icon">🔤</span><span>Sentence</span>
+    </button>
+    <button class="bottom-nav-btn btn" data-screen="history"  id="bNavHistory"  disabled>
+      <span class="nav-icon">📜</span><span>History</span>
+    </button>
+    <button class="bottom-nav-btn btn" id="bNavSettings" disabled
+      aria-label="Open settings">
+      <span class="nav-icon">⚙</span><span>Settings</span>
+    </button>
+    <button class="bottom-nav-btn btn" id="bNavHelp" disabled
+      aria-label="Open help">
+      <span class="nav-icon">❓</span><span>Help</span>
+    </button>
+  </nav>
+
+  <!-- ═══════════════════════════════════════════
+       PURGE CONFIRMATION MODAL
+  ═══════════════════════════════════════════ -->
+  <div class="modal-backdrop hidden" id="purgeModal" role="dialog"
+    aria-modal="true" aria-labelledby="purgeModalTitle">
+    <div class="modal-box">
+      <h3 id="purgeModalTitle">⚠ Purge All Data?</h3>
+      <p>This will permanently delete all saved phrases, preferences, and local session data. This cannot be undone.</p>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" id="purgeCancelBtn">Cancel</button>
+        <button class="btn btn-danger" id="purgeConfirmBtn">Yes, Purge Everything</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════
+       SCRIPTS
+  ═══════════════════════════════════════════ -->
+  <!-- TensorFlow.js — loaded before script.js -->
+  <script defer src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.20.0/dist/tf.min.js"></script>
+  <!-- Google MediaPipe Hands & Drawing Utils -->
+  <script defer src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+  <script defer src="script.js?v=4"></script>
+
+</body>
+</html>
