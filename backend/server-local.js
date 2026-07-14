@@ -6,8 +6,12 @@ const express      = require('express');
 const cors         = require('cors');
 const cookieParser = require('cookie-parser');
 const crypto       = require('crypto');
+const http         = require('http');
+const { attachSignaling } = require('../server/signaling.js');
 
 const app  = express();
+const server = http.createServer(app);
+const io = attachSignaling(server);
 const PORT = 4000;
 
 // ── CORS ────────────────────────────────────────────────────────
@@ -99,8 +103,8 @@ app.use('/api', (_req, res) => res.status(404).json({ error: 'Not found' }));
 app.use(express.static(path.join(__dirname, '..')));
 
 // ── Start ────────────────────────────────────────────────────────
-app.listen(PORT, () => {
-  console.log(`\n  ✅ SIGNVOX local dev server running`);
+server.listen(PORT, () => {
+  console.log(`\n  ✅ SIGNVOX local dev server running (API + WebRTC Signaling)`);
   console.log(`  🌐 http://localhost:${PORT}`);
   console.log(`  🔒 In-memory auth — no database required\n`);
 });

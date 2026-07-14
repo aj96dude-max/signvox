@@ -1353,3 +1353,226 @@ input[type="range"]::-moz-range-thumb {
 
 /* ── 25. Selection ─────────────────────────────────────────────── */
 ::selection { background: var(--accent-dim); color: var(--accent); }
+
+/* ── 26. Phase 2: WebRTC P2P Video Call & Split/PiP Layout ─────── */
+.rtc-call-bar {
+  margin: 16px 16px 12px 16px;
+  padding: 14px 18px;
+  border-radius: var(--r-lg);
+  background: rgba(16, 24, 39, 0.75);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 8px 20px rgba(0,0,0,0.3);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.rtc-bar-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.rtc-title-badge {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  font-size: var(--text-sm);
+  color: #fff;
+}
+
+.rtc-status-tag {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: var(--r-full);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  border: 1px solid var(--border);
+  transition: all var(--dur-mid);
+}
+.rtc-status-tag.offline { background: rgba(255,255,255,0.05); color: var(--text-3); }
+.rtc-status-tag.connecting { background: rgba(245,158,11,0.15); border-color: rgba(245,158,11,0.4); color: var(--warn); }
+.rtc-status-tag.connected { background: rgba(52,211,153,0.15); border-color: rgba(52,211,153,0.4); color: var(--success); }
+.rtc-status-tag.error { background: rgba(248,113,113,0.15); border-color: rgba(248,113,113,0.4); color: var(--danger); }
+
+.rtc-layout-toggles {
+  display: flex;
+  gap: 6px;
+}
+.rtc-layout-btn.active {
+  background: var(--accent) !important;
+  color: #fff !important;
+  border-color: var(--accent) !important;
+}
+
+.rtc-bar-controls {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.rtc-input-wrap {
+  flex: 1;
+  min-width: 160px;
+}
+.rtc-room-input {
+  width: 100%;
+  padding: 8px 12px;
+  font-size: var(--text-sm);
+  background: rgba(0,0,0,0.4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  color: #fff;
+}
+.rtc-room-input:focus {
+  border-color: var(--accent);
+  outline: none;
+}
+
+.rtc-call-btn {
+  background: linear-gradient(135deg, #10b981, #059669) !important;
+  border: none !important;
+  font-weight: 600;
+}
+.rtc-hangup-btn {
+  background: linear-gradient(135deg, #ef4444, #dc2626) !important;
+  border: none !important;
+  color: #fff;
+  font-weight: 600;
+}
+
+.rtc-remote-caption {
+  padding: 10px 14px;
+  background: rgba(90, 166, 255, 0.12);
+  border: 1px solid rgba(90, 166, 255, 0.35);
+  border-radius: var(--r-md);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  animation: heatFadeIn 0.3s ease;
+}
+.rtc-caption-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+}
+.rtc-caption-text {
+  font-size: 14px;
+  font-weight: 600;
+  color: #fff;
+  word-break: break-word;
+}
+
+/* Local & Remote Video Containers */
+.local-stream-box {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transition: all 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.remote-video-container {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: #080d13;
+  overflow: hidden;
+  transition: all 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+  z-index: 1;
+}
+.remote-video-container video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.remote-peer-badge {
+  position: absolute;
+  top: var(--sp-3);
+  right: var(--sp-3);
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: var(--r-full);
+  font-size: 11px;
+  font-weight: 600;
+  background: rgba(8,13,19,0.85);
+  border: 1px solid rgba(124, 247, 212, 0.4);
+  color: var(--accent2);
+  backdrop-filter: blur(6px);
+}
+.pulse-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #10b981;
+  box-shadow: 0 0 8px #10b981;
+  animation: pulse 1.5s infinite;
+}
+
+/* Split-Screen Mode (`webrtc-split`) */
+.video-wrap.webrtc-split {
+  display: flex !important;
+  flex-direction: row;
+}
+.video-wrap.webrtc-split .local-stream-box {
+  position: relative !important;
+  width: 50% !important;
+  height: 100% !important;
+  border-right: 1px solid var(--border);
+}
+.video-wrap.webrtc-split .remote-video-container {
+  position: relative !important;
+  width: 50% !important;
+  height: 100% !important;
+  z-index: 1 !important;
+}
+
+/* Picture-in-Picture Mode (`webrtc-pip`) */
+.video-wrap.webrtc-pip .remote-video-container {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  z-index: 1 !important;
+}
+.video-wrap.webrtc-pip .local-stream-box {
+  position: absolute !important;
+  bottom: 16px !important;
+  right: 16px !important;
+  width: 32% !important;
+  max-width: 220px !important;
+  height: auto !important;
+  aspect-ratio: 4/3 !important;
+  z-index: 20 !important;
+  border-radius: var(--r-lg) !important;
+  border: 2px solid var(--accent) !important;
+  box-shadow: 0 10px 25px rgba(0,0,0,0.7) !important;
+  overflow: hidden !important;
+}
+/* Adjust scan ring and hints in PiP box */
+.video-wrap.webrtc-pip .local-stream-box .scan-ring {
+  inset: 4px;
+  border-width: 1px;
+}
+.video-wrap.webrtc-pip .local-stream-box .env-hints {
+  transform: scale(0.75);
+  transform-origin: top left;
+}
+.video-wrap.webrtc-pip .local-stream-box .xai-chip {
+  transform: scale(0.75);
+  transform-origin: bottom right;
+  bottom: 4px;
+  right: 4px;
+}

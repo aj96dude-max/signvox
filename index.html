@@ -236,10 +236,42 @@
             <!-- Left: Camera + XAI -->
             <div class="card video-panel" aria-label="Camera and XAI overlay">
 
+              <!-- Phase 2 WebRTC Call Bar -->
+              <div class="rtc-call-bar" id="rtcCallBar" aria-label="WebRTC Peer-to-Peer Calling">
+                <div class="rtc-bar-top">
+                  <div class="rtc-title-badge">
+                    <span class="rtc-icon">📡</span>
+                    <span class="rtc-title">Live P2P Video Call</span>
+                    <span class="rtc-status-tag offline" id="rtcStatusTag">Offline</span>
+                  </div>
+                  <div class="rtc-layout-toggles">
+                    <button class="btn btn-ghost btn-sm rtc-layout-btn active" id="layoutSplitBtn" title="Split Screen View" disabled>◫ Split</button>
+                    <button class="btn btn-ghost btn-sm rtc-layout-btn" id="layoutPipBtn" title="Picture-in-Picture View" disabled>🗗 PiP</button>
+                  </div>
+                </div>
+                <div class="rtc-bar-controls">
+                  <div class="rtc-input-wrap">
+                    <input class="text-input rtc-room-input" id="roomIdInput" type="text" placeholder="Room ID (e.g. room-101)" aria-label="WebRTC Room ID" value="signvox-room-1" />
+                  </div>
+                  <button class="btn btn-solid btn-start rtc-call-btn" id="callBtn" title="Join Room & Start Call">
+                    📞 Join Call
+                  </button>
+                  <button class="btn btn-danger rtc-hangup-btn hidden" id="hangupBtn" title="End Call">
+                    🔴 Hang Up
+                  </button>
+                </div>
+                <!-- Live translation banner from remote peer -->
+                <div class="rtc-remote-caption hidden" id="rtcRemoteCaption">
+                  <div class="rtc-caption-label">💬 Remote Peer Said:</div>
+                  <div class="rtc-caption-text" id="rtcCaptionText">—</div>
+                </div>
+              </div>
+
               <!-- Video wrap with overlays -->
               <div class="video-wrap" id="videoWrap">
-                <video id="video" playsinline muted aria-label="Live camera feed"></video>
-                <canvas id="overlay" aria-hidden="true"></canvas>
+                <div class="local-stream-box" id="localStreamBox">
+                  <video id="video" playsinline muted aria-label="Live camera feed"></video>
+                  <canvas id="overlay" aria-hidden="true"></canvas>
 
                 <!-- Scanning frame -->
                 <div class="scan-ring" id="scanRing" aria-hidden="true"></div>
@@ -281,6 +313,16 @@
                 <div class="video-state hidden" id="stateError">
                   <div class="video-state-icon">⚠️</div>
                   <p class="video-state-text" id="stateErrorMsg">Camera error. Check hardware and try again.</p>
+                </div>
+                </div><!-- end localStreamBox -->
+
+                <!-- Phase 2: Remote Peer Video Box (for Split-Screen & PiP) -->
+                <div class="remote-video-container hidden" id="remoteVideoContainer">
+                  <video id="remoteVideo" playsinline autoplay aria-label="Remote peer video feed with XAI overlay"></video>
+                  <div class="remote-peer-badge">
+                    <span class="pulse-dot"></span>
+                    <span id="remotePeerName">Remote Peer (XAI Stream)</span>
+                  </div>
                 </div>
               </div>
 
@@ -509,6 +551,25 @@
                       <div class="toggle-track" aria-hidden="true"></div>
                     </label>
                   </div>
+                </div>
+              </div>
+
+              <!-- Call Initialization Group (Phase 2 WebRTC) -->
+              <div class="card setting-group">
+                <div class="setting-group-title">📡 Call Initialization (WebRTC)</div>
+
+                <div class="setting-row">
+                  <div class="setting-label">
+                    <span>Default Room ID</span>
+                  </div>
+                  <input class="text-input" id="settingsRoomId" type="text" placeholder="e.g. signvox-room-1" value="signvox-room-1" aria-label="Default WebRTC Room ID" style="max-width:240px; padding:8px 12px; border-radius:8px; border:1px solid var(--border); background:rgba(255,255,255,0.05); color:var(--text);" />
+                </div>
+
+                <div class="setting-row">
+                  <div class="setting-label">
+                    <span>Signaling Server URL</span>
+                  </div>
+                  <input class="text-input" id="settingsSignalingUrl" type="text" placeholder="http://localhost:4000" value="http://localhost:4000" aria-label="Signaling Server URL" style="max-width:240px; padding:8px 12px; border-radius:8px; border:1px solid var(--border); background:rgba(255,255,255,0.05); color:var(--text);" />
                 </div>
               </div>
             </div>
@@ -781,6 +842,8 @@
   <script defer src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+  <!-- Socket.IO WebRTC Client -->
+  <script defer src="https://cdn.socket.io/4.8.1/socket.io.min.js"></script>
   <script defer src="script.js?v=4"></script>
 
 </body>

@@ -1,0 +1,11 @@
+{
+  "name": "signvox-server",
+  "version": "1.0.0",
+  "description": "SIGNVOX WebRTC Signaling & Database Server",
+  "main": "signaling.js",
+  "dependencies": {
+    "dotenv": "^17.2.3",
+    "mongodb": "^6.10.0",
+    "socket.io": "^4.8.1"
+  }
+}

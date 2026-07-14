@@ -17,8 +17,12 @@ const cors          = require('cors');
 const cookieParser  = require('cookie-parser');
 const crypto        = require('crypto');
 const { MongoClient } = require('mongodb');
+const http          = require('http');
+const { attachSignaling } = require('../server/signaling.js');
 
 const app  = express();
+const server = http.createServer(app);
+const io = attachSignaling(server);
 const PORT = 4000;
 
 // ---------- CORS ----------
@@ -152,7 +156,9 @@ app.get('/api/me', async (req, res) => {
   } catch {
     res.status(500).json({ error: 'Server error' });
   }
-  // token login (mobile)
+});
+
+// token login (mobile)
 app.post('/api/auth/token-login', async (req, res) => {
   const { email, password } = req.body || {};
   const u = await Users.findOne({ email: String(email).toLowerCase().trim() });
@@ -169,10 +175,8 @@ app.get('/api/token/me', authBearer, async (req, res) => {
   res.json({ user: u });
 });
 
-});
-
 // ---------- Fallback for unknown /api routes (no path-to-regexp error) ----------
 app.use('/api', (_req, res) => res.status(404).json({ error: 'Not found' }));
 
 // ---------- Start ----------
-app.listen(PORT, () => console.log(`API listening on ${PORT}`));
+server.listen(PORT, () => console.log(`API + WebRTC Signaling listening on ${PORT}`));

@@ -213,6 +213,8 @@ async function api(path, method = 'GET', body = null) {
       stableWindow: 8,
       xaiEnabled: true,
       autoSpeak: false,
+      defaultRoomId: 'signvox-room-1',
+      signalingUrl: 'http://localhost:4000'
     };
 
     function loadPrefs() {
@@ -509,6 +511,8 @@ async function api(path, method = 'GET', body = null) {
     const volValEl       = qs('#volVal');
     const threshValEl    = qs('#threshVal');
     const stableValEl    = qs('#stableVal');
+    const settingsRoomIdEl = qs('#settingsRoomId');
+    const settingsSignalingUrlEl = qs('#settingsSignalingUrl');
     const purgeBtn       = qs('#purgeBtn');
     const purgeModal     = qs('#purgeModal');
     const purgeCancelBtn = qs('#purgeCancelBtn');
@@ -535,6 +539,10 @@ async function api(path, method = 'GET', body = null) {
       if (volValEl)     volValEl.textContent   = `${Math.round(prefs.ttsVolume * 100)}%`;
       if (threshValEl)  threshValEl.textContent= `${prefs.confThreshold}%`;
       if (stableValEl)  stableValEl.textContent= `${prefs.stableWindow}`;
+      if (settingsRoomIdEl) settingsRoomIdEl.value = prefs.defaultRoomId || 'signvox-room-1';
+      if (settingsSignalingUrlEl) settingsSignalingUrlEl.value = prefs.signalingUrl || 'http://localhost:4000';
+      const captureRoomInput = qs('#roomIdInput');
+      if (captureRoomInput && prefs.defaultRoomId) captureRoomInput.value = prefs.defaultRoomId;
     }
 
     function populateVoices() {
@@ -595,6 +603,18 @@ async function api(path, method = 'GET', body = null) {
 
       voiceSelect?.addEventListener('change', () => {
         prefs.voiceURI = voiceSelect.value;
+        PersistenceManager.savePrefs(prefs);
+      });
+
+      settingsRoomIdEl?.addEventListener('input', () => {
+        prefs.defaultRoomId = settingsRoomIdEl.value.trim() || 'signvox-room-1';
+        PersistenceManager.savePrefs(prefs);
+        const captureRoomInput = qs('#roomIdInput');
+        if (captureRoomInput) captureRoomInput.value = prefs.defaultRoomId;
+      });
+
+      settingsSignalingUrlEl?.addEventListener('input', () => {
+        prefs.signalingUrl = settingsSignalingUrlEl.value.trim() || 'http://localhost:4000';
         PersistenceManager.savePrefs(prefs);
       });
 
@@ -704,7 +724,7 @@ async function api(path, method = 'GET', body = null) {
       return voices.find(v => v.voiceURI === uri) ?? null;
     }
 
-    function speak(text) {
+    function speak(text, fromRemote = false) {
       const t = text?.trim();
       if (!t) return;
       const prefs = SettingsManager.getPrefs();
@@ -717,6 +737,10 @@ async function api(path, method = 'GET', body = null) {
       speechSynthesis.cancel();
       speechSynthesis.speak(u);
       lastSpoken = t;
+
+      if (!fromRemote && window.WebRTCManager && WebRTCManager.isInCall()) {
+        WebRTCManager.broadcastSign(t);
+      }
     }
 
     function replay() { if (lastSpoken) speak(lastSpoken); }
@@ -1000,7 +1024,7 @@ async function api(path, method = 'GET', body = null) {
 
     return { init: wire, start, stop, clearOverlay, fitOverlay,
       setFrameCallback, setHandHint, isRunning: () => running,
-      getVideo: () => videoEl, getOverlay: () => overlayEl };
+      getVideo: () => videoEl, getOverlay: () => overlayEl, getStream: () => stream };
   })();
 
 
@@ -1545,8 +1569,11 @@ async function api(path, method = 'GET', body = null) {
           const prefs = SettingsManager.getPrefs();
           const top = ranked[0];
           EngineManager.updatePredUI(ranked, prefs.confThreshold);
-          if (top && top.p * 100 >= prefs.confThreshold && prefs.autoSpeak) {
-            SentenceManager.speak(top.name);
+          if (top && top.p * 100 >= prefs.confThreshold) {
+            if (prefs.autoSpeak) SentenceManager.speak(top.name);
+            if (window.WebRTCManager && WebRTCManager.isInCall()) {
+              WebRTCManager.broadcastSign(top.name);
+            }
           }
         }
 
@@ -1592,11 +1619,358 @@ async function api(path, method = 'GET', body = null) {
     // XAI overlay
     XAIManager.runXAI(frame, top?.index ?? 0);
 
-    // Auto-speak: only append if stable + high conf + auto-speak on
-    if (stable && top && !top.isLow && prefs.autoSpeak) {
-      SentenceManager.speak(top.name);
+    // Auto-speak & WebRTC DataChannel sync: only append if stable + high conf
+    if (stable && top && !top.isLow) {
+      if (prefs.autoSpeak) SentenceManager.speak(top.name);
+      if (window.WebRTCManager && WebRTCManager.isInCall()) {
+        WebRTCManager.broadcastSign(top.name);
+      }
     }
   }
+
+  // ═══════════════════════════════════════════════════════
+  // MODULE 9/10/11 — WebRTCManager (Signaling, Media, DataChannel)
+  // ═══════════════════════════════════════════════════════
+  const WebRTCManager = (() => {
+    let socket = null;
+    let peerConnection = null;
+    let dataChannel = null;
+    let currentRoom = '';
+    let inCall = false;
+    let layout = 'split'; // 'split' | 'pip'
+
+    const ICE_SERVERS = {
+      iceServers: [
+        { urls: 'stun:stun.l.google.com:19302' },
+        { urls: 'stun:stun1.l.google.com:19302' },
+        { urls: 'stun:stun2.l.google.com:19302' },
+        { urls: 'stun:stun.services.mozilla.com' }
+      ]
+    };
+
+    const rtcStatusTag   = qs('#rtcStatusTag');
+    const roomIdInput    = qs('#roomIdInput');
+    const callBtn        = qs('#callBtn');
+    const hangupBtn      = qs('#hangupBtn');
+    const layoutSplitBtn = qs('#layoutSplitBtn');
+    const layoutPipBtn   = qs('#layoutPipBtn');
+    const videoWrap      = qs('#videoWrap');
+    const remoteContainer= qs('#remoteVideoContainer');
+    const remoteVideoEl  = qs('#remoteVideo');
+    const remoteCaption  = qs('#rtcRemoteCaption');
+    const captionTextEl  = qs('#rtcCaptionText');
+
+    function init() {
+      callBtn?.addEventListener('click', joinCall);
+      hangupBtn?.addEventListener('click', endCall);
+      roomIdInput?.addEventListener('keydown', e => { if (e.key === 'Enter') joinCall(); });
+      layoutSplitBtn?.addEventListener('click', () => setLayout('split'));
+      layoutPipBtn?.addEventListener('click',   () => setLayout('pip'));
+      updateUI();
+    }
+
+    function setStatus(state, label) {
+      if (!rtcStatusTag) return;
+      rtcStatusTag.className = `rtc-status-tag ${state}`;
+      rtcStatusTag.textContent = label;
+    }
+
+    function updateUI() {
+      if (inCall) {
+        callBtn?.classList.add('hidden');
+        hangupBtn?.classList.remove('hidden');
+        if (roomIdInput) roomIdInput.disabled = true;
+        if (layoutSplitBtn) layoutSplitBtn.disabled = false;
+        if (layoutPipBtn)   layoutPipBtn.disabled   = false;
+      } else {
+        callBtn?.classList.remove('hidden');
+        hangupBtn?.classList.add('hidden');
+        if (roomIdInput) roomIdInput.disabled = false;
+        if (layoutSplitBtn) layoutSplitBtn.disabled = true;
+        if (layoutPipBtn)   layoutPipBtn.disabled   = true;
+      }
+    }
+
+    function setLayout(newLayout) {
+      layout = newLayout;
+      if (!videoWrap) return;
+      videoWrap.classList.remove('webrtc-split', 'webrtc-pip');
+      if (layout === 'split') {
+        videoWrap.classList.add('webrtc-split');
+        layoutSplitBtn?.classList.add('active');
+        layoutPipBtn?.classList.remove('active');
+      } else {
+        videoWrap.classList.add('webrtc-pip');
+        layoutPipBtn?.classList.add('active');
+        layoutSplitBtn?.classList.remove('active');
+      }
+      setTimeout(() => {
+        if (CameraManager.fitOverlay) CameraManager.fitOverlay();
+      }, 150);
+    }
+
+    function connectSignaling() {
+      if (socket && socket.connected) return Promise.resolve(socket);
+      return new Promise((resolve, reject) => {
+        if (!window.io) {
+          reject(new Error('Socket.IO client script not loaded'));
+          return;
+        }
+        setStatus('connecting', 'Connecting Signaling...');
+        const prefs = SettingsManager.getPrefs();
+        const targetUrl = prefs.signalingUrl || window.API_BASE || 'http://localhost:4000';
+        socket = window.io(targetUrl, { transports: ['websocket', 'polling'] });
+
+        socket.on('connect', () => {
+          console.log(`[WebRTC] Connected to signaling server (${socket.id})`);
+          setStatus('connecting', 'Signaling Connected');
+          resolve(socket);
+        });
+
+        socket.on('connect_error', (err) => {
+          console.error('[WebRTC] Signaling connect error:', err);
+          setStatus('error', 'Signaling Error');
+          reject(err);
+        });
+
+        setupSignalingListeners();
+      });
+    }
+
+    function setupSignalingListeners() {
+      socket.on('room-peers', async ({ roomId, peers }) => {
+        console.log(`[WebRTC] Joined room "${roomId}". Existing peers: ${peers.length}`);
+        if (peers.length > 0) {
+          setStatus('connecting', 'Initiating P2P Connection...');
+          await createPeerConnection(true, peers[0]);
+        } else {
+          setStatus('connecting', 'Waiting for Peer...');
+        }
+      });
+
+      socket.on('peer-joined', async ({ peerId, userId }) => {
+        console.log(`[WebRTC] New peer joined room: ${peerId} (${userId})`);
+        setStatus('connecting', 'Peer Found. Negotiating...');
+        await createPeerConnection(false, peerId);
+      });
+
+      socket.on('offer', async ({ sdp, callerId }) => {
+        console.log(`[WebRTC] Received OFFER from ${callerId}`);
+        if (!peerConnection) await createPeerConnection(false, callerId);
+        try {
+          await peerConnection.setRemoteDescription(new RTCSessionDescription(sdp));
+          const answer = await peerConnection.createAnswer();
+          await peerConnection.setLocalDescription(answer);
+          socket.emit('answer', { targetPeerId: callerId, roomId: currentRoom, sdp: peerConnection.localDescription });
+          console.log('[WebRTC] Sent ANSWER');
+        } catch (err) {
+          console.error('[WebRTC] Error handling offer:', err);
+        }
+      });
+
+      socket.on('answer', async ({ sdp, answererId }) => {
+        console.log(`[WebRTC] Received ANSWER from ${answererId}`);
+        if (peerConnection) {
+          try {
+            await peerConnection.setRemoteDescription(new RTCSessionDescription(sdp));
+          } catch (err) {
+            console.error('[WebRTC] Error setting remote description from answer:', err);
+          }
+        }
+      });
+
+      socket.on('ice-candidate', async ({ candidate, senderId }) => {
+        if (peerConnection && candidate) {
+          try {
+            await peerConnection.addIceCandidate(new RTCIceCandidate(candidate));
+          } catch (err) {
+            console.warn('[WebRTC] Error adding ICE candidate:', err);
+          }
+        }
+      });
+
+      socket.on('peer-disconnected', ({ peerId }) => {
+        console.log(`[WebRTC] Peer disconnected: ${peerId}`);
+        endCall();
+      });
+    }
+
+    async function createPeerConnection(isCaller, targetPeerId) {
+      if (peerConnection) {
+        try { peerConnection.close(); } catch {}
+      }
+      peerConnection = new RTCPeerConnection(ICE_SERVERS);
+
+      // Module 10: Extract processed canvas stream (Grad-CAM XAI overlay) instead of raw webcam
+      const overlayEl = CameraManager.getOverlay();
+      if (!overlayEl) {
+        console.warn('[WebRTC] Overlay canvas not found.');
+      } else {
+        const canvasStream = overlayEl.captureStream(30);
+        canvasStream.getTracks().forEach(track => {
+          peerConnection.addTrack(track, canvasStream);
+          console.log(`[WebRTC] Added Canvas XAI video track (${track.kind})`);
+        });
+      }
+
+      // Add local audio tracks if any
+      const rawStream = CameraManager.getStream && CameraManager.getStream();
+      if (rawStream) {
+        rawStream.getAudioTracks().forEach(track => {
+          peerConnection.addTrack(track, rawStream);
+          console.log('[WebRTC] Added local audio track');
+        });
+      }
+
+      // Module 11: Setup RTCDataChannel
+      if (isCaller) {
+        dataChannel = peerConnection.createDataChannel('signvox-text-sync', { ordered: true });
+        setupDataChannel(dataChannel);
+      } else {
+        peerConnection.ondatachannel = (event) => {
+          dataChannel = event.channel;
+          setupDataChannel(dataChannel);
+        };
+      }
+
+      // Handle incoming remote media tracks
+      peerConnection.ontrack = (event) => {
+        console.log('[WebRTC] Received remote track:', event.track.kind);
+        if (remoteVideoEl && event.streams && event.streams[0]) {
+          remoteVideoEl.srcObject = event.streams[0];
+          remoteContainer?.classList.remove('hidden');
+          inCall = true;
+          setStatus('connected', 'In P2P Call');
+          updateUI();
+          setLayout('split');
+        }
+      };
+
+      // Handle ICE Candidates
+      peerConnection.onicecandidate = (event) => {
+        if (event.candidate && socket) {
+          socket.emit('ice-candidate', {
+            targetPeerId: targetPeerId || null,
+            roomId: currentRoom,
+            candidate: event.candidate
+          });
+        }
+      };
+
+      peerConnection.onconnectionstatechange = () => {
+        console.log('[WebRTC] Connection state:', peerConnection.connectionState);
+        if (peerConnection.connectionState === 'connected') {
+          inCall = true;
+          setStatus('connected', 'P2P Connected');
+          updateUI();
+        } else if (peerConnection.connectionState === 'disconnected' || peerConnection.connectionState === 'failed') {
+          endCall();
+        }
+      };
+
+      // If caller, create and send SDP offer
+      if (isCaller) {
+        try {
+          const offer = await peerConnection.createOffer();
+          await peerConnection.setLocalDescription(offer);
+          socket.emit('offer', { targetPeerId: targetPeerId, roomId: currentRoom, sdp: peerConnection.localDescription });
+          console.log('[WebRTC] Sent OFFER');
+        } catch (err) {
+          console.error('[WebRTC] Error creating offer:', err);
+        }
+      }
+
+      return peerConnection;
+    }
+
+    function setupDataChannel(channel) {
+      channel.onopen = () => console.log('[WebRTC] RTCDataChannel opened successfully');
+      channel.onclose = () => console.log('[WebRTC] RTCDataChannel closed');
+      channel.onmessage = (event) => {
+        try {
+          const payload = JSON.parse(event.data);
+          if (payload.type === 'sign-text' && payload.text) {
+            console.log(`[WebRTC] Received remote sign: "${payload.text}"`);
+            if (captionTextEl && remoteCaption) {
+              captionTextEl.textContent = payload.text;
+              remoteCaption.classList.remove('hidden');
+            }
+            if (window.SentenceManager) {
+              window.SentenceManager.addWord(payload.text);
+              window.SentenceManager.speak(payload.text, true); // true = fromRemote (do not rebroadcast)
+            }
+          }
+        } catch (err) {
+          console.warn('[WebRTC] Error parsing data channel payload:', err);
+        }
+      };
+    }
+
+    async function joinCall() {
+      if (!CameraManager.isRunning()) {
+        alert('Please start your camera first before joining a P2P video call.');
+        return;
+      }
+      currentRoom = roomIdInput?.value.trim() || 'signvox-room-1';
+      console.log(`[WebRTC] Joining room "${currentRoom}"...`);
+      try {
+        await connectSignaling();
+        socket.emit('join-room', currentRoom, AuthManager.getCurrentUser()?.name || 'Anon');
+        inCall = true;
+        updateUI();
+      } catch (err) {
+        alert('Could not connect to signaling server on http://localhost:4000. Check server logs.');
+      }
+    }
+
+    function endCall() {
+      console.log('[WebRTC] Ending call...');
+      inCall = false;
+      if (peerConnection) {
+        try { peerConnection.close(); } catch {}
+        peerConnection = null;
+      }
+      if (dataChannel) {
+        try { dataChannel.close(); } catch {}
+        dataChannel = null;
+      }
+      if (socket && currentRoom) {
+        socket.emit('leave-room', currentRoom);
+      }
+      if (remoteVideoEl) remoteVideoEl.srcObject = null;
+      remoteContainer?.classList.add('hidden');
+      remoteCaption?.classList.add('hidden');
+      videoWrap?.classList.remove('webrtc-split', 'webrtc-pip');
+      setStatus('offline', 'Offline');
+      updateUI();
+      setTimeout(() => {
+        if (CameraManager.fitOverlay) CameraManager.fitOverlay();
+      }, 150);
+    }
+
+    function broadcastSign(text) {
+      if (!inCall || !dataChannel || dataChannel.readyState !== 'open' || !text) return;
+      try {
+        dataChannel.send(JSON.stringify({
+          type: 'sign-text',
+          text: text,
+          timestamp: Date.now()
+        }));
+        console.log(`[WebRTC] Broadcast sign via DataChannel: "${text}"`);
+      } catch (err) {
+        console.warn('[WebRTC] Error broadcasting sign:', err);
+      }
+    }
+
+    return {
+      init,
+      joinCall,
+      endCall,
+      setLayout,
+      broadcastSign,
+      isInCall: () => inCall
+    };
+  })();
 
 
   // ═══════════════════════════════════════════════════════
@@ -1658,6 +2032,11 @@ async function api(path, method = 'GET', body = null) {
     // Camera: set the per-frame callback
     CameraManager.setFrameCallback(videoEl => mainLoop(videoEl));
     CameraManager.init();
+
+    // WebRTC P2P Telecommunication Layer (Modules 9, 10, 11)
+    WebRTCManager.init();
+    window.WebRTCManager = WebRTCManager;
+    window.SentenceManager = SentenceManager;
 
     // Navigation
     wireNavigation();
