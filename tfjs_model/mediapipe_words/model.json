@@ -1,0 +1,331 @@
+{
+  "format": "layers-model",
+  "generatedBy": "generate_synthetic_50words.py",
+  "convertedBy": "manual-h5py",
+  "modelTopology": {
+    "model_config": {
+      "class_name": "Sequential",
+      "config": {
+        "name": "sequential",
+        "trainable": true,
+        "dtype": "float32",
+        "layers": [
+          {
+            "class_name": "InputLayer",
+            "config": {
+              "batch_input_shape": [
+                null,
+                63
+              ],
+              "batch_shape": [
+                null,
+                63
+              ],
+              "dtype": "float32",
+              "sparse": false,
+              "ragged": false,
+              "name": "mp_input"
+            }
+          },
+          {
+            "class_name": "Dense",
+            "config": {
+              "name": "mp_dense_1",
+              "trainable": true,
+              "dtype": "float32",
+              "units": 128,
+              "activation": "relu",
+              "use_bias": true,
+              "kernel_initializer": {
+                "class_name": "GlorotUniform",
+                "config": {
+                  "seed": null
+                }
+              },
+              "bias_initializer": {
+                "class_name": "Zeros",
+                "config": {}
+              },
+              "kernel_regularizer": null,
+              "bias_regularizer": null,
+              "kernel_constraint": null,
+              "bias_constraint": null
+            },
+            "build_config": {
+              "input_shape": [
+                null,
+                63
+              ]
+            }
+          },
+          {
+            "class_name": "BatchNormalization",
+            "config": {
+              "name": "mp_bn_1",
+              "trainable": true,
+              "dtype": "float32",
+              "axis": -1,
+              "momentum": 0.99,
+              "epsilon": 0.001,
+              "center": true,
+              "scale": true,
+              "beta_initializer": {
+                "class_name": "Zeros",
+                "config": {}
+              },
+              "gamma_initializer": {
+                "class_name": "Ones",
+                "config": {}
+              },
+              "moving_mean_initializer": {
+                "class_name": "Zeros",
+                "config": {}
+              },
+              "moving_variance_initializer": {
+                "class_name": "Ones",
+                "config": {}
+              },
+              "beta_regularizer": null,
+              "gamma_regularizer": null,
+              "beta_constraint": null,
+              "gamma_constraint": null,
+              "synchronized": false
+            },
+            "build_config": {
+              "input_shape": [
+                null,
+                128
+              ]
+            }
+          },
+          {
+            "class_name": "Dropout",
+            "config": {
+              "name": "mp_drop_1",
+              "trainable": true,
+              "dtype": "float32",
+              "rate": 0.3,
+              "seed": null,
+              "noise_shape": null
+            }
+          },
+          {
+            "class_name": "Dense",
+            "config": {
+              "name": "mp_dense_2",
+              "trainable": true,
+              "dtype": "float32",
+              "units": 64,
+              "activation": "relu",
+              "use_bias": true,
+              "kernel_initializer": {
+                "class_name": "GlorotUniform",
+                "config": {
+                  "seed": null
+                }
+              },
+              "bias_initializer": {
+                "class_name": "Zeros",
+                "config": {}
+              },
+              "kernel_regularizer": null,
+              "bias_regularizer": null,
+              "kernel_constraint": null,
+              "bias_constraint": null
+            },
+            "build_config": {
+              "input_shape": [
+                null,
+                128
+              ]
+            }
+          },
+          {
+            "class_name": "Dropout",
+            "config": {
+              "name": "mp_drop_2",
+              "trainable": true,
+              "dtype": "float32",
+              "rate": 0.2,
+              "seed": null,
+              "noise_shape": null
+            }
+          },
+          {
+            "class_name": "Dense",
+            "config": {
+              "name": "mp_output",
+              "trainable": true,
+              "dtype": "float32",
+              "units": 50,
+              "activation": "softmax",
+              "use_bias": true,
+              "kernel_initializer": {
+                "class_name": "GlorotUniform",
+                "config": {
+                  "seed": null
+                }
+              },
+              "bias_initializer": {
+                "class_name": "Zeros",
+                "config": {}
+              },
+              "kernel_regularizer": null,
+              "bias_regularizer": null,
+              "kernel_constraint": null,
+              "bias_constraint": null
+            },
+            "build_config": {
+              "input_shape": [
+                null,
+                64
+              ]
+            }
+          }
+        ]
+      },
+      "build_config": {
+        "input_shape": [
+          null,
+          63
+        ]
+      },
+      "compile_config": {
+        "optimizer": {
+          "class_name": "Adam",
+          "config": {
+            "name": "adam",
+            "learning_rate": 0.0010000000474974513,
+            "weight_decay": null,
+            "clipnorm": null,
+            "global_clipnorm": null,
+            "clipvalue": null,
+            "use_ema": false,
+            "ema_momentum": 0.99,
+            "ema_overwrite_frequency": null,
+            "loss_scale_factor": null,
+            "gradient_accumulation_steps": null,
+            "beta_1": 0.9,
+            "beta_2": 0.999,
+            "epsilon": 1e-07,
+            "amsgrad": false
+          }
+        },
+        "loss": "categorical_crossentropy",
+        "loss_weights": null,
+        "metrics": [
+          "accuracy"
+        ],
+        "weighted_metrics": null,
+        "run_eagerly": false,
+        "steps_per_execution": 1,
+        "jit_compile": false
+      }
+    },
+    "keras_version": "2.11.0",
+    "backend": "tensorflow"
+  },
+  "weightsManifest": [
+    {
+      "paths": [
+        "group1-shard1of1.bin"
+      ],
+      "weights": [
+        {
+          "name": "kernel",
+          "shape": [
+            63,
+            128
+          ],
+          "dtype": "float32"
+        },
+        {
+          "name": "bias",
+          "shape": [
+            128
+          ],
+          "dtype": "float32"
+        },
+        {
+          "name": "gamma",
+          "shape": [
+            128
+          ],
+          "dtype": "float32"
+        },
+        {
+          "name": "beta",
+          "shape": [
+            128
+          ],
+          "dtype": "float32"
+        },
+        {
+          "name": "moving_mean",
+          "shape": [
+            128
+          ],
+          "dtype": "float32"
+        },
+        {
+          "name": "moving_variance",
+          "shape": [
+            128
+          ],
+          "dtype": "float32"
+        },
+        {
+          "name": "kernel",
+          "shape": [
+            128,
+            64
+          ],
+          "dtype": "float32"
+        },
+        {
+          "name": "bias",
+          "shape": [
+            64
+          ],
+          "dtype": "float32"
+        },
+        {
+          "name": "kernel",
+          "shape": [
+            64,
+            50
+          ],
+          "dtype": "float32"
+        },
+        {
+          "name": "bias",
+          "shape": [
+            50
+          ],
+          "dtype": "float32"
+        }
+      ]
+    }
+  ],
+  "userDefinedMetadata": {
+    "signature": {
+      "inputs": {
+        "mp_input": {
+          "name": "mp_input",
+          "dtype": "DT_FLOAT",
+          "tensorShape": {
+            "dim": [
+              {
+                "size": "-1"
+              },
+              {
+                "size": "63"
+              }
+            ]
+          }
+        }
+      },
+      "outputs": {}
+    }
+  }
+}
